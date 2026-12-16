@@ -36,6 +36,13 @@ jobs:
           tar -xzf "$archive" -C site
           test -s site/index.html
           test -s site/_framework/dotnet.js
+      - name: Keep Google Search Console verification on older builds
+        run: |
+          tag='<meta name="google-site-verification" content="j-nHhGw4UceRpvLX0AqFbhvG9dmy7vLBTYRv5NP2DYY" />'
+          if ! grep -Fq "$tag" site/index.html; then
+            sed -i "/<\/head>/i\    $tag" site/index.html
+          fi
+          grep -Fq "$tag" site/index.html
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: site
