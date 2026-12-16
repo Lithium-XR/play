@@ -21,6 +21,9 @@ jobs:
   bundle:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Download and verify the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -43,6 +46,11 @@ jobs:
             sed -i "/<\/head>/i\    $tag" site/index.html
           fi
           grep -Fq "$tag" site/index.html
+      - name: Render localized launchers and sitemap for supported releases
+        run: |
+          if grep -q 'id="display-mode"' site/index.html && ! test -f site/sitemap.xml; then
+            node build-pages.mjs site
+          fi
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: site
