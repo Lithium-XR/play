@@ -221,11 +221,32 @@ if (!template.includes('href="https://github.com/Lithium-XR/play"') ||
     throw new Error('Unexpected launcher links, disclaimer or games section');
 
 // Merge Pages copy before fingerprinting so switching language uses the same text as the static HTML.
+const cacheFaq = {
+    en: ['What happens if I clear site data?',
+        'Will I lose my saves if I clear the browser cache?',
+        'Clearing only cached images and files keeps your saves and settings intact. Deleting <b>site data</b> erases both. To keep your progress, play in a regular browser window outside private browsing mode.'],
+    uk: ['А якщо я очищу дані сайту?',
+        'Якщо я очищу кеш браузера, збереження зникнуть?',
+        'Якщо очистиш лише кеш зображень і файлів, збереження й налаштування залишаться. Якщо видалиш <b>дані сайту</b>, втратиш і те, й інше. Щоб зберегти прогрес, грай у звичайному вікні без режиму інкогніто.'],
+    ru: ['А если я очищу данные сайта?',
+        'Если я почищу кэш браузера, сейвы пропадут?',
+        'Если очистишь только кэш изображений и файлов, сейвы и настройки останутся. Если удалишь <b>данные сайта</b>, потеряешь и то и другое. Чтобы сохранить прогресс, играй в обычном окне без режима инкогнито.'],
+    fr: ['Et si j’efface les données du site ?',
+        'Si je vide le cache du navigateur, je perds mes sauvegardes ?',
+        'Si tu effaces uniquement les images et fichiers en cache, tes sauvegardes et tes réglages restent intacts. Supprimer les <b>données du site</b> efface les deux. Pour conserver ta progression, joue dans une fenêtre normale, hors navigation privée.'],
+    de: ['Was passiert, wenn ich die Websitedaten lösche?',
+        'Verliere ich meine Spielstände, wenn ich den Browsercache leere?',
+        'Wenn du nur Bilder und Dateien im Cache löschst, bleiben deine Spielstände und Einstellungen erhalten. Löschst du die <b>Websitedaten</b>, geht beides verloren. Spiele in einem normalen Browserfenster außerhalb des Inkognitomodus, damit dein Fortschritt erhalten bleibt.'],
+};
+
 const translations = {};
 for (const language of languages) {
     const path = join(site, 'locales', language + '.js');
     const source = readFileSync(path, 'utf8');
     const { default: ui } = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
+    const [original, ...replacement] = cacheFaq[language];
+    const index = ui.faq.saves.findIndex(([title]) => title === original);
+    if (index !== -1) ui.faq.saves[index] = replacement;
     translations[language] = { ...ui, ...pageText[language] };
     writeFileSync(path, `export default ${JSON.stringify(translations[language], null, 2)};\n`);
 }
