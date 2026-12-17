@@ -1,0 +1,13 @@
+    <dialog id="profiles" aria-labelledby="profiles-title" data-nosnippet>
+        <form method="dialog"><button data-label="close">×</button></form>
+        <h2 id="profiles-title" data-i18n="manageProfiles"></h2>
+        <p data-i18n="backupHint"></p>
+        <fieldset>
+            <select hidden data-label="manageProfiles"></select>
+            <button hidden id="export-profile" type="button" data-i18n="exportProfile"></button>
+            <button id="import-profile" type="button" data-i18n="importProfile"></button>
+            <input type="file" hidden accept=".lithium">
+        </fieldset>
+        <p role="status"></p>
+        <a hidden href="https://lithium-xr.github.io/saves/" target="_blank" rel="noopener" data-i18n="oldProfiles"></a>
+    </dialog>

@@ -1,0 +1,17 @@
+#profile-actions { display: flex; flex-wrap: wrap; gap: 4px 22px; margin-top: 8px; }
+#profile-actions button, #profiles a { color: var(--accent); font-size: 14px; min-height: 30px; text-align: left; }
+#profile-actions button:hover, #profiles a:hover { text-decoration: underline; }
+#profile-actions svg { width: 17px; height: 17px; }
+#profiles fieldset { display: grid; min-width: 0; gap: 12px; margin: 0; border: 0; padding: 0; }
+#profiles fieldset button, #profiles select {
+    color: inherit; background: #192527; border: 1px solid #46666b;
+    font: inherit; border-radius: 4px; padding: 10px 12px;
+    min-width: 0; width: 100%; height: auto; cursor: pointer;
+}
+#profiles fieldset button:hover { border-color: var(--accent); }
+#profiles #export-profile { background: var(--accent); color: #08191a; font-weight: 650; }
+#profiles [role=status] { color: #ffce99; overflow-wrap: anywhere; }
+#profiles [role=status]:empty { display: none; }
+#profiles[aria-busy] form { visibility: hidden; }
+#profiles fieldset:disabled { opacity: .55; }
+#home:has(#launcher[hidden]) #profile-actions { display: none; }

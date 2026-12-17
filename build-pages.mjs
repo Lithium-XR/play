@@ -2,8 +2,13 @@ import { createHash } from 'node:crypto';
 import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import profileText from './profile-text.mjs';
+
 const site = process.argv[2];
-const root = new URL('https://lithium-xr.github.io/play/');
+const root = new URL(process.env.PAGES_URL || 'https://lithium-xr.github.io/play/');
+if (root.protocol === 'http:') root.protocol = 'https:';
+if (!['https://lithium-xr.github.io/play/', 'https://play.lithiumengine.org/'].includes(root.href))
+    throw new Error('Unexpected Pages URL: ' + root);
 const pageText = {
     en: {
         errorLog: 'Error log',
@@ -182,6 +187,30 @@ styles += `
 #copy-result { font-size: 14px; }
 main:has(#error-panel:not([hidden])) output { min-height: 0; color: #ffce99; }
 `;
+// Keep launcher controls outside #launcher. The release uses its first button as Play.
+const gamePath = join(site, 'local-game.js');
+const game = readFileSync(gamePath, 'utf8');
+if (!game.includes('function prefersFullscreen(folder)') || !game.includes("db.transaction('savedgames'"))
+    throw new Error('Check the release profile format before publishing');
+writeFileSync(gamePath, game + '\nexport { prefersFullscreen };\n');
+for (const file of ['profiles.js', 'profile-ui.js'])
+    copyFileSync(new URL(file, import.meta.url), join(site, file));
+styles += readFileSync(new URL('profile.css', import.meta.url), 'utf8');
+const dialog = readFileSync(new URL('profile.html', import.meta.url), 'utf8');
+template = template
+    .replace('    <dialog id="help"', () => dialog + '    <dialog id="help"')
+    .replace('            <button id="retry"', `            <div id="profile-actions" data-nosnippet>
+                <button type="button" id="manage-profiles" aria-haspopup="dialog">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h12l5 5v13H3V3h1m3 0v6h9V3M7 21v-8h10v8"/></svg>
+                    <span data-i18n="manageProfiles"></span>
+                </button>
+                <button type="button" hidden id="transfer-profile" aria-haspopup="dialog" data-i18n="transferProfile"></button>
+            </div>
+            <button id="retry"`)
+    .replace('        localizeLauncher();', "        document.querySelector('base').href = document.baseURI;\n        localizeLauncher();\n        import('./profile-ui.js').catch(console.error);");
+if (!template.includes('id="profiles"') || !template.includes('id="manage-profiles"') ||
+    !template.includes("import('./profile-ui.js')")) throw new Error('Unexpected profile controls');
+
 writeFileSync(stylesheet, styles);
 
 // Preserve the device retry, console-only fallback and the normal game shutdown paths.
@@ -247,7 +276,7 @@ for (const language of languages) {
     const [original, ...replacement] = cacheFaq[language];
     const index = ui.faq.saves.findIndex(([title]) => title === original);
     if (index !== -1) ui.faq.saves[index] = replacement;
-    translations[language] = { ...ui, ...pageText[language] };
+    translations[language] = { ...ui, ...pageText[language], ...profileText[language] };
     writeFileSync(path, `export default ${JSON.stringify(translations[language], null, 2)};\n`);
 }
 
@@ -262,7 +291,7 @@ writeFileSync(localePath, locale.replace(render, `${render}
 
 // Keep browser caches from mixing the new markup and old launcher modules.
 const versioned = file => './' + file + '?v=' + fingerprint(file);
-const modules = ['locale.js', 'local-game.js', ...languages.map(code => 'locales/' + code + '.js')];
+const modules = ['locale.js', 'profiles.js', 'profile-ui.js', 'local-game.js', ...languages.map(code => 'locales/' + code + '.js')];
 const imports = Object.fromEntries(modules.map(file => ['./' + file, versioned(file)]));
 const css = versioned('launcher.css');
 
@@ -314,7 +343,7 @@ for (const code of pages) {
     <meta name="twitter:image" content="${preview}">`;
     const html = template
         .replace('<html lang="en">', `<html lang="${language}" data-locale="${code}" data-local-game>`)
-        .replace('<meta charset="utf-8">', `<meta charset="utf-8">\n    <base href="${root.pathname}">\n    <script type="importmap">${JSON.stringify({ imports })}</script>`)
+        .replace('<meta charset="utf-8">', `<meta charset="utf-8">\n    <base href="${code ? '../' : './'}">\n    <script type="importmap">${JSON.stringify({ imports })}</script>`)
         .replace('<link rel="modulepreload" href="locale.js">', () => preload(code))
         .replace('href="launcher.css"', `href="${css}"`)
         .replace('</head>', `    <style>
@@ -349,3 +378,10 @@ writeFileSync(join(site, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>
 ${pages.map(code => `  <url><loc>${url(code)}</loc></url>`).join('\n')}
 </urlset>
 `);
+
+if (root.pathname === '/') {
+    writeFileSync(join(site, 'robots.txt'), `User-agent: *
+Allow: /
+Sitemap: ${root}sitemap.xml
+`);
+}
