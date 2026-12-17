@@ -1,27 +1,47 @@
 import { createHash } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const site = process.argv[2];
 const root = new URL('https://lithium-xr.github.io/play/');
 const pageText = {
     en: {
+        reactorAlt: 'Lithium — a reactor in the rain',
+        shadowAlt: 'The Chornobyl nuclear power plant at sunset',
+        skyAlt: 'A wooden walkway and watchtower in the Great Swamps',
+        callAlt: 'A helicopter over Pripyat with the Ferris wheel in the distance',
         description: 'Play S.T.A.L.K.E.R. in your browser with Lithium and WebGPU. Use your PC installation of Shadow of Chernobyl, Clear Sky or Call of Pripyat.',
         overview: 'You only need one of these games installed. Lithium is a fan-made C# port of the X-Ray engine that runs on your PC using WebAssembly and WebGPU.',
     },
     uk: {
+        reactorAlt: 'Lithium — реактор під дощем',
+        shadowAlt: 'Чорнобильська АЕС на заході сонця',
+        skyAlt: 'Дерев’яна кладка й оглядова вежа на Болотах',
+        callAlt: 'Гелікоптер над Прип’яттю, вдалині видно оглядове колесо',
         description: 'Грайте в S.T.A.L.K.E.R. у браузері з WebGPU. Виберіть у Lithium папку встановленої на ПК гри «Тінь Чорнобиля», «Чисте небо» або «Поклик Прип’яті».',
         overview: 'Достатньо встановити одну з трьох ігор. Lithium — фанатський порт рушія X-Ray на C#. Гра працює на вашому ПК завдяки WebAssembly і WebGPU.',
     },
     ru: {
+        reactorAlt: 'Lithium — реактор под дождём',
+        shadowAlt: 'Чернобыльская АЭС на закате',
+        skyAlt: 'Деревянные мостки и сторожевая вышка на Болотах',
+        callAlt: 'Вертолёт над Припятью, вдали видно колесо обозрения',
         description: 'Играйте в S.T.A.L.K.E.R. в браузере с WebGPU. Выберите в Lithium папку установленной на ПК игры «Тень Чернобыля», «Чистое небо» или «Зов Припяти».',
         overview: 'Достаточно установить одну из трёх игр. Lithium — фанатский порт движка X-Ray на C#. Игра работает на вашем ПК благодаря WebAssembly и WebGPU.',
     },
     fr: {
+        reactorAlt: 'Lithium — un réacteur sous la pluie',
+        shadowAlt: 'La centrale nucléaire de Tchernobyl au coucher du soleil',
+        skyAlt: 'Une passerelle en bois et une tour de guet dans les marais',
+        callAlt: 'Un hélicoptère survole Pripiat, avec la grande roue au loin',
         description: 'Jouez à S.T.A.L.K.E.R. dans votre navigateur avec Lithium et WebGPU. Utilisez les fichiers PC de Shadow of Chernobyl, Clear Sky ou Call of Pripyat.',
         overview: 'Il suffit d’installer un seul des trois jeux. Lithium est un portage du moteur X-Ray en C# réalisé par des fans. Le jeu tourne sur votre PC grâce à WebAssembly et WebGPU.',
     },
     de: {
+        reactorAlt: 'Lithium — ein Reaktor im Regen',
+        shadowAlt: 'Das Kernkraftwerk Tschernobyl bei Sonnenuntergang',
+        skyAlt: 'Ein Holzsteg und ein Wachturm in den Sümpfen',
+        callAlt: 'Ein Hubschrauber über Prypjat, im Hintergrund das Riesenrad',
         description: 'Spiele S.T.A.L.K.E.R. mit Lithium und WebGPU im Browser. Wähle den Installationsordner von Shadow of Chernobyl, Clear Sky oder Call of Pripyat auf deinem PC.',
         overview: 'Ein installiertes Spiel genügt. Lithium ist eine von Fans entwickelte C#-Portierung der X-Ray-Engine. Das Spiel läuft mit WebAssembly und WebGPU auf deinem PC.',
     },
@@ -34,19 +54,89 @@ const alternate = pages.map(code =>
 const escape = text => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 const fingerprint = file => createHash('sha256').update(readFileSync(join(site, file))).digest('hex').slice(0, 12);
 
-// The engine still reads the original PNG. Only use a WebP made from this release's artwork.
+// Pre-sized files are keyed by the release artwork, never by the engine build number.
+// A later release with new artwork retains its own HTML and CSS for that image.
+function imageDirectory(source) {
+    if (!existsSync(join(site, source))) return;
+    const path = 'images/' + fingerprint(source);
+    const dir = new URL('./' + path, import.meta.url);
+    if (!existsSync(dir)) return;
+    cpSync(dir, join(site, path), { recursive: true });
+    return path;
+}
+
+const stylesheet = join(site, 'launcher.css');
+let styles = readFileSync(stylesheet, 'utf8');
+let template = readFileSync(join(site, 'index.html'), 'utf8');
+const icon = imageDirectory('Resources/icon.png');
+if (icon) {
+    template = template.replace('href="Resources/icon.png"', `href="${icon}/favicon-48.png" sizes="48x48"`)
+        .replaceAll('src="Resources/icon.png"', `src="${icon}/lithium-96.webp"`);
+}
+
+// The game's file list still points to Resources/splash.png.
 const splash = 'Resources/splash.png';
 const webp = `splash-${fingerprint(splash)}.webp`;
 const artwork = new URL('./' + webp, import.meta.url);
-const banner = existsSync(artwork) ? webp : splash;
-if (banner === webp) {
+const reactor = imageDirectory(splash);
+if (reactor && existsSync(artwork)) {
     copyFileSync(artwork, join(site, webp));
-    const stylesheet = join(site, 'launcher.css');
-    writeFileSync(stylesheet, readFileSync(stylesheet, 'utf8').replace('url(Resources/splash.png)', `url(${webp})`));
+    const small = `${reactor}/reactor-800.webp`;
+    const medium = `${reactor}/reactor-1200.webp`;
+    template = template.replace(/<img src="Resources\/splash\.png"[^>]*>/, `<picture>
+                <source media="(max-width: 500px)" srcset="${small}">
+                <img src="${webp}" srcset="${small} 800w, ${medium} 1200w, ${webp} 1719w"
+                     sizes="(max-width: 1620px) 100vw, 1620px" data-alt="reactorAlt" width="1719" height="915" fetchpriority="high">
+            </picture>`);
+    styles = styles.replace('url(Resources/splash.png)', 'var(--reactor)') + `
+:root { --reactor: url(${webp}); }
+@media (max-width: 1200px) { :root { --reactor: image-set(url(${medium}) 1x, url(${webp}) 2x); } }
+@media (max-width: 800px) { :root { --reactor: image-set(url(${small}) 1x, url(${medium}) 1.5x, url(${webp}) 2x); } }
+@media (max-width: 500px) { :root { --reactor: url(${small}); } }
+`;
 }
 
-const template = readFileSync(join(site, 'index.html'), 'utf8')
-    .replace('src="Resources/splash.png"', `src="${banner}"`)
+const cards = imageDirectory('trilogy.webp');
+if (cards) {
+    const games = {
+        ShadowOfChernobyl: ['shadow-of-chernobyl', 'shadowAlt'],
+        ClearSky: ['clear-sky', 'skyAlt'],
+        CallOfPripyat: ['call-of-pripyat', 'callAlt'],
+    };
+    for (const [key, [name, alt]] of Object.entries(games)) {
+        const path = cards + '/' + name;
+        const caption = new RegExp(`<li>(<time>\\d{4}</time><span data-i18n="${key}">)`);
+        template = template.replace(caption, `<li><picture>
+                    <source media="(max-width: 500px)" srcset="${path}-510.webp 510w, ${path}-798.webp 798w" sizes="90.6vw">
+                    <img src="${path}-1254.webp" srcset="${path}-510.webp 510w, ${path}-798.webp 798w, ${path}-1254.webp 1254w"
+                         sizes="(max-width: 670px) 90.6vw, (max-width: 850px) and (orientation: portrait) 90.6vw, (max-width: 850px) 41vw, (max-width: 1620px) 29.2vw, 474px"
+                         width="1254" height="414" data-alt="${alt}">
+                </picture>$1`);
+    }
+    // Keep the original overlays above the artwork and the captions above both.
+    styles = styles
+        .replace(/    box-shadow: inset 0 0 0 1px #d1e8ee38;[^}]*?url\(trilogy\.webp\)[^;]+;/,
+            '    position: relative;\n    isolation: isolate;\n    overflow: hidden;')
+        .replace(/\.games li:nth-child\([23]\) \{ --y: [^}]*\}\n/g, '')
+        .replaceAll('background-size: auto, auto, 140% 303%;', '--image-width: 140%;')
+        .replaceAll('background-size: auto, auto, 100% 303%;', '--image-width: 100%;') + `
+.games picture { position: absolute; inset: 0; z-index: -1; }
+.games picture img { position: absolute; left: 50%; transform: translateX(-50%); width: var(--image-width, 100%); height: 100%; }
+.games picture::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 4px;
+    box-shadow: inset 0 0 0 1px #d1e8ee38;
+    background: linear-gradient(90deg, #080d10bd, transparent 90%), linear-gradient(0deg, #070c10cd, transparent 84%);
+}
+`;
+    if (styles.includes('url(trilogy.webp)') || template.match(/<li><picture>/g)?.length !== 3)
+        throw new Error('Unexpected game card markup or sprite styles');
+}
+writeFileSync(stylesheet, styles);
+
+template = template
     .replace('href="https://github.com/Lithium-XR/lithium"', 'href="https://github.com/Lithium-XR/play"')
     .replace('<div class="disclaimer">', '<div class="disclaimer" data-nosnippet>')
     .replace(/(<section class="games"[^>]*>[\s\S]*?<\/ul>)/,
@@ -66,11 +156,42 @@ for (const language of languages) {
     writeFileSync(path, `export default ${JSON.stringify(translations[language], null, 2)};\n`);
 }
 
+// Update image descriptions on in-place language switches as well as on first load.
+const localePath = join(site, 'locale.js');
+const locale = readFileSync(localePath, 'utf8');
+const render = 'document.documentElement.lang = language;';
+if (!locale.includes(render)) throw new Error('Unexpected launcher language switch');
+writeFileSync(localePath, locale.replace(render, `${render}
+        for (const image of document.querySelectorAll('img[data-alt]'))
+            image.alt = ui[image.dataset.alt];`));
+
 // Keep browser caches from mixing the new markup and old launcher modules.
 const versioned = file => './' + file + '?v=' + fingerprint(file);
 const modules = ['locale.js', 'local-game.js', ...languages.map(code => 'locales/' + code + '.js')];
 const imports = Object.fromEntries(modules.map(file => ['./' + file, versioned(file)]));
 const css = versioned('launcher.css');
+
+// Preload the selected dictionary alongside the English fallback and the folder picker.
+// On the automatic page reuse the release's localStorage and navigator preference rules.
+const selection = locale.match(/const supported = [\s\S]*?(?=export let language =)/)?.[0];
+function preload(code) {
+    const files = ['locale.js', 'local-game.js', 'locales/en.js'];
+    if (code && code !== 'en') files.push(`locales/${code}.js`);
+    const links = files.map(file => `<link rel="modulepreload" href="${imports['./' + file]}">`).join('\n    ');
+    if (code || !selection) return links;
+    return `${links}
+    <script>
+    (() => {
+${selection}
+        const next = choice || preferred;
+        if (next === 'en') return;
+        const link = document.createElement('link');
+        link.rel = 'modulepreload';
+        link.href = JSON.parse(document.querySelector('script[type=importmap]').textContent).imports['./locales/' + next + '.js'];
+        document.head.append(link);
+    })();
+    </script>`;
+}
 
 // Source the published HTML and the interactive launcher from the same translations.
 for (const code of pages) {
@@ -99,7 +220,7 @@ for (const code of pages) {
     const html = template
         .replace('<html lang="en">', `<html lang="${language}" data-locale="${code}" data-local-game>`)
         .replace('<meta charset="utf-8">', `<meta charset="utf-8">\n    <base href="${root.pathname}">\n    <script type="importmap">${JSON.stringify({ imports })}</script>`)
-        .replace('href="locale.js"', `href="${imports['./locale.js']}"`)
+        .replace('<link rel="modulepreload" href="locale.js">', () => preload(code))
         .replace('href="launcher.css"', `href="${css}"`)
         .replace('</head>', `    <style>
         .games p { margin: 16px 0 0; color: #c0c8c8; font-size: 14px; text-wrap: pretty; }
@@ -118,6 +239,7 @@ for (const code of pages) {
             return `data-i18n="${key}">${ui[key]}</`;
         })
         .replace(/data-label="(\w+)"/g, (match, key) => `${match} aria-label="${escape(ui[key])}"`)
+        .replace(/data-alt="(\w+)"/g, (match, key) => `${match} alt="${escape(ui[key])}"`)
         .replace(/(<dl id="faq-(\w+)"[^>]*>)<\/dl>/g, (_, start, topic) =>
             start + ui.faq[topic].map(([q, a]) => `<dt>${escape(q)}</dt><dd>${a}</dd>`).join('\n') + '</dl>');
     if (!html.includes('data-local-game') || !html.includes('<dt>') || !html.includes(alternate))
