@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const site = process.argv[2];
@@ -32,7 +32,21 @@ const url = code => new URL(code ? code + '/' : './', root);
 const alternate = pages.map(code =>
     `<link rel="alternate" hreflang="${code || 'x-default'}" href="${url(code)}">`).join('\n    ');
 const escape = text => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+const fingerprint = file => createHash('sha256').update(readFileSync(join(site, file))).digest('hex').slice(0, 12);
+
+// The engine still reads the original PNG. Only use a WebP made from this release's artwork.
+const splash = 'Resources/splash.png';
+const webp = `splash-${fingerprint(splash)}.webp`;
+const artwork = new URL('./' + webp, import.meta.url);
+const banner = existsSync(artwork) ? webp : splash;
+if (banner === webp) {
+    copyFileSync(artwork, join(site, webp));
+    const stylesheet = join(site, 'launcher.css');
+    writeFileSync(stylesheet, readFileSync(stylesheet, 'utf8').replace('url(Resources/splash.png)', `url(${webp})`));
+}
+
 const template = readFileSync(join(site, 'index.html'), 'utf8')
+    .replace('src="Resources/splash.png"', `src="${banner}"`)
     .replace('href="https://github.com/Lithium-XR/lithium"', 'href="https://github.com/Lithium-XR/play"')
     .replace('<div class="disclaimer">', '<div class="disclaimer" data-nosnippet>')
     .replace(/(<section class="games"[^>]*>[\s\S]*?<\/ul>)/,
@@ -53,10 +67,7 @@ for (const language of languages) {
 }
 
 // Keep browser caches from mixing the new markup and old launcher modules.
-const versioned = file => {
-    const hash = createHash('sha256').update(readFileSync(join(site, file))).digest('hex');
-    return './' + file + '?v=' + hash.slice(0, 12);
-};
+const versioned = file => './' + file + '?v=' + fingerprint(file);
 const modules = ['locale.js', 'local-game.js', ...languages.map(code => 'locales/' + code + '.js')];
 const imports = Object.fromEntries(modules.map(file => ['./' + file, versioned(file)]));
 const css = versioned('launcher.css');
