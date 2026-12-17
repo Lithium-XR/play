@@ -6,6 +6,10 @@ const site = process.argv[2];
 const root = new URL('https://lithium-xr.github.io/play/');
 const pageText = {
     en: {
+        errorLog: 'Error log',
+        copyLog: 'Copy log',
+        logCopied: 'Log copied',
+        copyManually: 'The log is selected. Press Ctrl+C or ⌘C to copy it.',
         reactorAlt: 'Lithium — a reactor in the rain',
         shadowAlt: 'The Chornobyl nuclear power plant at sunset',
         skyAlt: 'A wooden walkway and watchtower in the Great Swamps',
@@ -14,6 +18,10 @@ const pageText = {
         overview: 'You only need one of these games installed. Lithium is a fan-made C# port of the X-Ray engine that runs on your PC using WebAssembly and WebGPU.',
     },
     uk: {
+        errorLog: 'Журнал помилок',
+        copyLog: 'Скопіювати журнал',
+        logCopied: 'Журнал скопійовано',
+        copyManually: 'Текст виділено. Натисни Ctrl+C або ⌘C, щоб скопіювати його.',
         reactorAlt: 'Lithium — реактор під дощем',
         shadowAlt: 'Чорнобильська АЕС на заході сонця',
         skyAlt: 'Дерев’яна кладка й оглядова вежа на Болотах',
@@ -22,6 +30,10 @@ const pageText = {
         overview: 'Достатньо встановити одну з трьох ігор. Lithium — фанатський порт рушія X-Ray на C#. Гра працює на вашому ПК завдяки WebAssembly і WebGPU.',
     },
     ru: {
+        errorLog: 'Лог ошибки',
+        copyLog: 'Скопировать лог',
+        logCopied: 'Лог скопирован',
+        copyManually: 'Текст выделен. Нажми Ctrl+C или ⌘C, чтобы скопировать его.',
         reactorAlt: 'Lithium — реактор под дождём',
         shadowAlt: 'Чернобыльская АЭС на закате',
         skyAlt: 'Деревянные мостки и сторожевая вышка на Болотах',
@@ -30,6 +42,10 @@ const pageText = {
         overview: 'Достаточно установить одну из трёх игр. Lithium — фанатский порт движка X-Ray на C#. Игра работает на вашем ПК благодаря WebAssembly и WebGPU.',
     },
     fr: {
+        errorLog: 'Journal des erreurs',
+        copyLog: 'Copier le journal',
+        logCopied: 'Journal copié',
+        copyManually: 'Le texte est sélectionné. Appuie sur Ctrl+C ou ⌘C pour le copier.',
         reactorAlt: 'Lithium — un réacteur sous la pluie',
         shadowAlt: 'La centrale nucléaire de Tchernobyl au coucher du soleil',
         skyAlt: 'Une passerelle en bois et une tour de guet dans les marais',
@@ -38,6 +54,10 @@ const pageText = {
         overview: 'Il suffit d’installer un seul des trois jeux. Lithium est un portage du moteur X-Ray en C# réalisé par des fans. Le jeu tourne sur votre PC grâce à WebAssembly et WebGPU.',
     },
     de: {
+        errorLog: 'Fehlerprotokoll',
+        copyLog: 'Protokoll kopieren',
+        logCopied: 'Protokoll kopiert',
+        copyManually: 'Der Text ist ausgewählt. Drücke Strg+C oder ⌘C zum Kopieren.',
         reactorAlt: 'Lithium — ein Reaktor im Regen',
         shadowAlt: 'Das Kernkraftwerk Tschernobyl bei Sonnenuntergang',
         skyAlt: 'Ein Holzsteg und ein Wachturm in den Sümpfen',
@@ -134,7 +154,61 @@ if (cards) {
     if (styles.includes('url(trilogy.webp)') || template.match(/<li><picture>/g)?.length !== 3)
         throw new Error('Unexpected game card markup or sprite styles');
 }
+styles += `
+#error-panel {
+    width: min(100%, 740px);
+    margin: 14px 0 0;
+    padding: 16px;
+    background: #0a1012f5;
+    border: 1px solid #91a4a747;
+    border-radius: 4px;
+}
+#error-panel label { color: #ffce99; font-weight: 650; cursor: text; }
+#error-log {
+    display: block;
+    width: 100%;
+    margin: 10px 0 14px;
+    padding: 10px;
+    resize: vertical;
+    background: #05090a;
+    border: 1px solid var(--line);
+    color: #dce4e3;
+    font: 13px/1.5 monospace;
+    overflow-wrap: anywhere;
+}
+#error-panel div { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 16px; }
+#copy-log { background: var(--accent); color: #08191a; border-radius: 3px; padding: 10px 16px; font-weight: 700; }
+#copy-log:hover { background: #99f7fa; }
+#copy-result { font-size: 14px; }
+main:has(#error-panel:not([hidden])) output { min-height: 0; color: #ffce99; }
+`;
 writeFileSync(stylesheet, styles);
+
+// Preserve the device retry, console-only fallback and the normal game shutdown paths.
+const errorScript = readFileSync(new URL('./error-log.js', import.meta.url), 'utf8');
+template = template
+    .replace('<button id="retry"', `<section id="error-panel" hidden data-nosnippet>
+                <label for="error-log" data-i18n="errorLog"></label>
+                <textarea id="error-log" readonly rows="7" spellcheck="false"></textarea>
+                <div>
+                    <button type="button" id="copy-log" data-i18n="copyLog"></button>
+                    <span id="copy-result" role="status"></span>
+                </div>
+            </section>
+            <button id="retry"`)
+    .replace('let gpu, closeProfile, build, controls;', match => match + '\n' + errorScript)
+    .replace('.withModuleConfig({ canvas })', '.withModuleConfig({ canvas, print, printErr })')
+    .replace('console.warn(graphics, error);', 'graphicsError = error;\n                console.warn(graphics, error);')
+    .replace('console.info(status.textContent);', 'console.info(status.textContent);\n            if (graphicsError) reportError(graphicsError);')
+    .replace(/^( +)status\.textContent = error\.message \|\| String\(error\);/gm, '$&\n$1reportError(error);')
+    .replace('function showOffline(reason) {', 'function showOffline(reason, error = reason) {')
+    .replace('showOffline(error.message);', 'showOffline(error.message, error);')
+    .replace('retry.hidden = false;', 'reportError(error);\n                    retry.hidden = false;')
+    .replace('retry.hidden = true;', 'errorPanel.hidden = true;\n                    retry.hidden = true;');
+
+if (!template.includes('id="error-panel"') || !template.includes(errorScript) ||
+    !template.includes('canvas, print, printErr') || template.match(/reportError\(error\);/g)?.length !== 3)
+    throw new Error('Unexpected launcher error handling');
 
 template = template
     .replace('href="https://github.com/Lithium-XR/lithium"', 'href="https://github.com/Lithium-XR/play"')
