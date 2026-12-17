@@ -93,6 +93,11 @@ function imageDirectory(source) {
 const stylesheet = join(site, 'launcher.css');
 let styles = readFileSync(stylesheet, 'utf8');
 let template = readFileSync(join(site, 'index.html'), 'utf8');
+if (root.hostname === 'play.lithiumengine.org') {
+    const verification = '<meta name="google-site-verification" content="CIsqxi_0C2asb1y_caPD3JQthIi5eQA18bEo2JfRwFM" />';
+    if (!template.includes(verification))
+        template = template.replace('</head>', '    ' + verification + '\n</head>');
+}
 const icon = imageDirectory('Resources/icon.png');
 if (icon) {
     template = template.replace('href="Resources/icon.png"', `href="${icon}/favicon-48.png" sizes="48x48"`)
