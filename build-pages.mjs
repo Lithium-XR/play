@@ -232,16 +232,18 @@ template = template
             <button id="retry"`)
     .replace('let gpu, closeProfile, build, controls;', match => match + '\n' + errorScript)
     .replace('.withModuleConfig({ canvas })', '.withModuleConfig({ canvas, print, printErr })')
-    .replace('console.warn(graphics, error);', 'graphicsError = error;\n                console.warn(graphics, error);')
-    .replace('console.info(status.textContent);', 'console.info(status.textContent);\n            if (graphicsError) reportError(graphicsError);')
-    .replace(/^( +)status\.textContent = error\.message \|\| String\(error\);/gm, '$&\n$1reportError(error);')
+    .replace(/console\.warn\(graphics(?:Log)?, error\);/, 'graphicsError = error;\n                $&')
+    .replace(/^ +console\.info\((?:status\.textContent|graphicsLog .*)\);/m, '$&\n            if (graphicsError) reportError(graphicsError);')
+    .replace(/^( +)status\.textContent = (?:errorText\(error\)|error\.message \|\| String\(error\));/gm, '$&\n$1reportError(error);')
     .replace('function showOffline(reason) {', 'function showOffline(reason, error = reason) {')
     .replace('showOffline(error.message);', 'showOffline(error.message, error);')
     .replace('retry.hidden = false;', 'reportError(error);\n                    retry.hidden = false;')
     .replace('retry.hidden = true;', 'errorPanel.hidden = true;\n                    retry.hidden = true;');
 
 if (!template.includes('id="error-panel"') || !template.includes(errorScript) ||
-    !template.includes('canvas, print, printErr') || template.match(/reportError\(error\);/g)?.length !== 3)
+    !template.includes('canvas, print, printErr') || !template.includes('graphicsError = error;') ||
+    !template.includes('if (graphicsError) reportError(graphicsError);') ||
+    template.match(/reportError\(error\);/g)?.length !== 3)
     throw new Error('Unexpected launcher error handling');
 
 template = template
