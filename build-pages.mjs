@@ -248,6 +248,7 @@ if (!template.includes('id="error-panel"') || !template.includes(errorScript) ||
 
 template = template
     .replace('href="https://github.com/Lithium-XR/lithium"', 'href="https://github.com/Lithium-XR/play"')
+    .replaceAll(/href="https:\/\/discord\.gg\/[\w-]+"/g, 'href="https://discord.gg/ZKmG8PxVsq"')
     .replace('<div class="disclaimer">', '<div class="disclaimer" data-nosnippet>')
     .replace(/(<section class="games"[^>]*>[\s\S]*?<\/ul>)/,
         '$1\n            <p data-i18n="overview"></p>');

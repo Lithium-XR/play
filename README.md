@@ -30,7 +30,7 @@ Close any running game first. Open [the new launcher](https://play.lithiumengine
 
 If the pop-up is blocked or you’re changing browsers, [download a backup from the old site](https://lithium-xr.github.io/saves/). On the new site, choose **Saves and settings** → **Restore from file** and select the `.lithium` file. Repeat for each game folder. Keep the original site data until you have loaded your saves successfully.
 
-For help, open **FAQ** in the launcher or [join the Lithium Discord](https://discord.gg/VkVvwyjXx3). When reporting a problem, include the game, browser, any mods and what happened just before the issue.
+For help, open **FAQ** in the launcher or [join the Lithium Discord](https://discord.gg/ZKmG8PxVsq). When reporting a problem, include the game, browser, any mods and what happened just before the issue.
 
 ## About this repository
 
