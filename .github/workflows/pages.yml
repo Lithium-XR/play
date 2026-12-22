@@ -8,7 +8,7 @@ on:
         description: AOT build number
         type: string
         required: true
-        default: '87'
+        default: '88'
 
 permissions:
   contents: read
