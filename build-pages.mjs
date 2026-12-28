@@ -303,6 +303,9 @@ const modules = ['locale.js', 'profiles.js', 'profile-ui.js', 'local-game.js', .
 const imports = Object.fromEntries(modules.map(file => ['./' + file, versioned(file)]));
 const css = versioned('launcher.css');
 
+// The input module can change independently of the .NET resource hash.
+template = template.replace("'./game-input.js?v=' + version", () => JSON.stringify(versioned('game-input.js')));
+
 // Preload the selected dictionary alongside the English fallback and the folder picker.
 // On the automatic page reuse the release's localStorage and navigator preference rules.
 const selection = locale.match(/const supported = [\s\S]*?(?=export let language =)/)?.[0];
